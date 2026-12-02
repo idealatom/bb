@@ -102,6 +102,23 @@ function VisibilityProbe(props: ExperimentalThreadTabProps) {
   return <output>{String(useDiffTabVisible(props))}</output>;
 }
 
+it("keeps an explicitly opened commit selected outside the branch comparison", async () => {
+  const sha = "8d577f2";
+  renderTab(
+    {},
+    {
+      experimental_fixedTabTarget: {
+        tabId: "diff",
+        target: { kind: "commit", sha },
+      },
+    },
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /8d577f2/ })).toBeDefined(),
+  );
+  expect(screen.queryByRole("button", { name: "All changes" })).toBeNull();
+});
+
 describe("useDiffTabVisible", () => {
   it.each([
     [

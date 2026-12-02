@@ -27,6 +27,7 @@ import {
   type SetStateAction,
 } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
+import { COMMIT_LINK_SHA, rehypeCommitLinks } from "./markdown-commit-links.js";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -339,11 +340,15 @@ const MARKDOWN_SOURCE_COLOR_SCHEME_MEDIA_PATTERN =
 const MARKDOWN_PLAIN_REHYPE_PLUGINS: MarkdownRehypePlugins = [];
 
 function resolveRehypePlugins({
+  commitLinks,
   rehypeKatex,
 }: {
+  commitLinks: boolean;
   rehypeKatex: RehypeKatex | null;
 }): MarkdownRehypePlugins {
-  const base = MARKDOWN_PLAIN_REHYPE_PLUGINS;
+  const base = commitLinks
+    ? [rehypeCommitLinks]
+    : MARKDOWN_PLAIN_REHYPE_PLUGINS;
   return rehypeKatex === null ? base : [...base, rehypeKatex];
 }
 
@@ -468,6 +473,7 @@ function areMarkdownLinkRoutingsEqual({
   if (previous === undefined || next === undefined) return false;
   return (
     previous.onOpenLink === next.onOpenLink &&
+    previous.onOpenCommit === next.onOpenCommit &&
     areMarkdownLocalFileLinkRoutingsEqual({
       next: next.localFile,
       previous: previous.localFile,
@@ -1502,6 +1508,37 @@ function MarkdownCodeRenderer(props: MarkdownCodeProps) {
   );
 }
 
+function MarkdownCommitLink({ children }: ComponentPropsWithoutRef<"span">) {
+  const onOpenCommit = useMarkdownRenderOptions().linkRouting?.onOpenCommit;
+  if (
+    typeof children !== "string" ||
+    !COMMIT_LINK_SHA.test(children) ||
+    !onOpenCommit
+  ) {
+    return <>{children}</>;
+  }
+
+  const sha = children;
+  return (
+    <button
+      type="button"
+      aria-label={`Open commit ${sha}`}
+      className="cursor-pointer text-primary underline underline-offset-2"
+      onClick={() => onOpenCommit(sha.toLowerCase())}
+    >
+      {sha}
+    </button>
+  );
+}
+
+declare module "react" {
+  namespace JSX {
+    interface IntrinsicElements {
+      "bb-commit-link": ComponentPropsWithoutRef<"span">;
+    }
+  }
+}
+
 function MarkdownImage({
   src,
   alt,
@@ -1599,6 +1636,7 @@ function buildMarkdownComponents({
 }: BuildMarkdownComponentsArgs): Components {
   const components: Components = {
     a: MarkdownLink,
+    "bb-commit-link": MarkdownCommitLink,
     blockquote: MarkdownBlockquote,
     code: MarkdownCodeRenderer,
     h1: MarkdownH1,
@@ -2040,9 +2078,10 @@ function MarkdownPreviewComponent({
   }, [baseRemarkPlugins, messageDirectiveMounts, codeFenceRegistry]);
 
   const rehypeKatex = useRehypeKatex(markdownMayContainMath(body));
+  const commitLinks = linkRouting?.onOpenCommit !== undefined;
   const rehypePlugins = useMemo(
-    () => resolveRehypePlugins({ rehypeKatex }),
-    [rehypeKatex],
+    () => resolveRehypePlugins({ commitLinks, rehypeKatex }),
+    [commitLinks, rehypeKatex],
   );
 
   const markdownPieceRenderConfig = useMemo(

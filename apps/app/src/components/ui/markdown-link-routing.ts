@@ -67,4 +67,5 @@ export interface MarkdownLinkRouting {
   localFile?: MarkdownLocalFileLinkRouting;
   localImage?: MarkdownLocalImageRouting;
   onOpenLink?: MarkdownPreviewLinkHandler;
+  onOpenCommit?: (sha: string) => void;
 }

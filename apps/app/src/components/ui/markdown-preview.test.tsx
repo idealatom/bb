@@ -50,6 +50,33 @@ const inlineCodeLinkRouting = {
 
 await LazyMarkdownHtml.preload();
 
+it("opens commit references in conversation Markdown without rewriting links or code blocks", () => {
+  const onOpenCommit = vi.fn();
+  render(
+    <MarkdownPreview
+      allowHtml
+      content={[
+        "Commit 123abcd and `DEADBEEF`.",
+        "[Existing link](https://example.com/aaaaaaaa)",
+        '<a href="https://example.com">ddd1234</a>',
+        "",
+        "```sh",
+        "git show fff1234",
+        "```",
+      ].join("\n")}
+      linkRouting={{ onOpenCommit }}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Open commit 123abcd" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open commit DEADBEEF" }));
+  expect(onOpenCommit.mock.calls).toEqual([["123abcd"], ["deadbeef"]]);
+  expect(screen.getByRole("link", { name: "Existing link" })).toBeDefined();
+  expect(screen.getByRole("link", { name: "ddd1234" })).toBeDefined();
+  expect(
+    screen.queryByRole("button", { name: "Open commit fff1234" }),
+  ).toBeNull();
+});
+
 afterEach(() => {
   resolveApplicationUrlConfirmation("cancel");
   cleanup();

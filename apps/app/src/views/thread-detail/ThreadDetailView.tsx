@@ -34,6 +34,7 @@ import {
 } from "@/components/thread/timeline";
 import { ThreadProviderContext } from "@/components/thread/thread-provider-context";
 import { isAbsoluteHostPath } from "@bb/domain";
+import { GIT_DIFF_TAB_REFERENCE } from "@/lib/git-diff-tab";
 import type { TerminalSession } from "@bb/server-contract";
 import type { WorkspaceOpenTarget } from "@bb/host-daemon-contract";
 import { copyToClipboardWithToast } from "@/lib/clipboard";
@@ -662,6 +663,21 @@ function ThreadDetailViewInternal(
     close: closeWorkspacePanel,
     destinations: panelDestinations,
   });
+  const openCommitDiff = useCallback(
+    (sha: string) => {
+      panel.openTab({
+        tab: GIT_DIFF_TAB_REFERENCE,
+        availability: "fixed",
+        target: { kind: "commit", sha },
+      });
+    },
+    [panel],
+  );
+  const hasGitDiff = threadFixedTabs.entries.some(
+    ({ reference }) =>
+      reference.ownerId === GIT_DIFF_TAB_REFERENCE.ownerId &&
+      reference.tabId === GIT_DIFF_TAB_REFERENCE.tabId,
+  );
   const toggleSecondaryPanel = useCallback(() => {
     if (isSecondaryPanelOpen) panel.close();
     else toggleWorkspacePanel();
@@ -1543,6 +1559,7 @@ function ThreadDetailViewInternal(
         environmentId={thread.environmentId}
         hostId={environment?.hostId ?? null}
         onOpenLocalFileLink={handleOpenTimelineLocalFileLink}
+        onOpenCommit={hasGitDiff ? openCommitDiff : undefined}
         resolveMentionLink={resolveMentionLink}
         threadId={thread.id}
         workspaceRootPath={environment?.path ?? undefined}

@@ -8,6 +8,7 @@ interface ThreadTimelineNavigation {
   environmentId: string | null;
   hostId: string | null;
   onOpenLocalFileLink: ThreadTimelineLocalFileLinkHandler;
+  onOpenCommit?: (sha: string) => void;
   resolveMentionLink: PromptMentionLinkResolver;
   threadId?: string;
   workspaceRootPath: string | undefined;
@@ -21,6 +22,7 @@ export function ThreadTimelineNavigationProvider({
   environmentId,
   hostId,
   onOpenLocalFileLink,
+  onOpenCommit,
   resolveMentionLink,
   threadId,
   workspaceRootPath,
@@ -30,6 +32,7 @@ export function ThreadTimelineNavigationProvider({
       environmentId,
       hostId,
       onOpenLocalFileLink,
+      onOpenCommit,
       resolveMentionLink,
       threadId,
       workspaceRootPath,
@@ -38,6 +41,7 @@ export function ThreadTimelineNavigationProvider({
       environmentId,
       hostId,
       onOpenLocalFileLink,
+      onOpenCommit,
       resolveMentionLink,
       threadId,
       workspaceRootPath,
@@ -61,6 +65,7 @@ export function useMessageLinkRouting(
   const navigation = useThreadTimelineNavigation();
   const hostId = navigation?.hostId ?? null;
   const onOpenLocalFileLink = navigation?.onOpenLocalFileLink;
+  const onOpenCommit = navigation?.onOpenCommit;
   const workspaceRootPath = navigation?.workspaceRootPath;
   return useMemo(() => {
     if (onOpenLocalFileLink === undefined && threadId === undefined) {
@@ -70,7 +75,9 @@ export function useMessageLinkRouting(
       workspaceRootPath === undefined
         ? undefined
         : { baseDir: workspaceRootPath, rootPath: workspaceRootPath };
-    const routing: MarkdownLinkRouting = {};
+    const routing: MarkdownLinkRouting = {
+      ...(onOpenCommit === undefined ? {} : { onOpenCommit }),
+    };
     if (threadId !== undefined) {
       routing.localImage = {
         absolutePaths: { kind: "trusted-host" },
@@ -89,5 +96,5 @@ export function useMessageLinkRouting(
       };
     }
     return routing;
-  }, [hostId, onOpenLocalFileLink, threadId, workspaceRootPath]);
+  }, [hostId, onOpenCommit, onOpenLocalFileLink, threadId, workspaceRootPath]);
 }

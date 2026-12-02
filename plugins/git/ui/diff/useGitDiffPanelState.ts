@@ -28,8 +28,12 @@ export function useGitDiffPanelState({
   pendingSequence,
   onClearPendingIntent,
 }: UseGitDiffPanelStateParams) {
-  const [selectedGitDiffSelection, setSelectedGitDiffSelection] =
-    useState<GitDiffSelectionValue>(null);
+  const [selection, setSelection] = useState<{
+    value: string;
+    explicitCommit: boolean;
+  } | null>(null);
+  const selectedGitDiffSelection: GitDiffSelectionValue =
+    selection?.value ?? null;
   const [gitDiffFileFilter, setGitDiffFileFilter] = useState<string | null>(
     null,
   );
@@ -41,20 +45,21 @@ export function useGitDiffPanelState({
   );
 
   useEffect(() => {
-    setSelectedGitDiffSelection(null);
+    setSelection(null);
     setGitDiffFileFilter(null);
   }, [environmentId]);
 
   useEffect(() => {
     if (pendingScrollPath) {
-      setSelectedGitDiffSelection(null);
+      setSelection(null);
       setGitDiffFileFilter(null);
     }
   }, [pendingScrollPath, pendingSequence]);
 
   useEffect(() => {
     if (pendingCommitSha) {
-      setSelectedGitDiffSelection(pendingCommitSha);
+      setSelection({ value: pendingCommitSha, explicitCommit: true });
+      setGitDiffFileFilter(null);
       onClearPendingIntent();
     }
   }, [onClearPendingIntent, pendingCommitSha, pendingSequence]);
@@ -66,16 +71,18 @@ export function useGitDiffPanelState({
   useEffect(() => {
     if (
       workspaceStatus !== undefined &&
+      !selection?.explicitCommit &&
       shouldResetSelectedGitDiffSelection(
         selectedGitDiffSelection,
         statusCommits ?? [],
         { hasUncommittedChanges },
       )
     ) {
-      setSelectedGitDiffSelection(null);
+      setSelection(null);
     }
   }, [
     hasUncommittedChanges,
+    selection,
     selectedGitDiffSelection,
     statusCommits,
     workspaceStatus,
@@ -83,15 +90,30 @@ export function useGitDiffPanelState({
 
   const diffCommits = useMemo(() => statusCommits ?? [], [statusCommits]);
   const gitDiffSelectValue = selectedGitDiffSelection ?? ALL_GIT_DIFF_SELECTION;
-  const gitDiffSelectOptions: GitDiffSelectionOption[] = useMemo(
-    () => buildGitDiffSelectionOptions(diffCommits, { hasUncommittedChanges }),
-    [diffCommits, hasUncommittedChanges],
-  );
+  const gitDiffSelectOptions: GitDiffSelectionOption[] = useMemo(() => {
+    const options = buildGitDiffSelectionOptions(diffCommits, {
+      hasUncommittedChanges,
+    });
+    if (
+      selection?.explicitCommit &&
+      !options.some(({ value }) => value === selection.value)
+    ) {
+      options.push({
+        value: selection.value,
+        monoPrefix: selection.value.slice(0, 9),
+        label: "Commit",
+      });
+    }
+    return options;
+  }, [diffCommits, hasUncommittedChanges, selection]);
 
   const onGitDiffSelectionChange = useCallback((value: string) => {
-    setSelectedGitDiffSelection(
-      value === ALL_GIT_DIFF_SELECTION ? null : value,
-    );
+    setSelection((current) => {
+      if (value === current?.value) return current;
+      return value === ALL_GIT_DIFF_SELECTION
+        ? null
+        : { value, explicitCommit: false };
+    });
   }, []);
 
   return {
